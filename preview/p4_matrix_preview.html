@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>64x64 P4 MTA LED Matrix Preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #111318;
+      color: #e5e7eb;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 20px;
+    }
+    .wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      max-width: 420px;
+      width: 100%;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .seg {
+      display: inline-flex;
+      background: #1d2028;
+      border: 1px solid #2e3340;
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: #9ca3af;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: #2563eb;
+      color: #fff;
+    }
+    .pill {
+      border: 1px solid #2e3340;
+      background: #1d2028;
+      color: #e5e7eb;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .hidden { display: none; }
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #cbd5e1;
+      cursor: pointer;
+      user-select: none;
+    }
+    .bezel {
+      background: #0b0c0f;
+      border: 1px solid #2a2f3a;
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+    }
+    canvas {
+      display: block;
+      width: 340px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+    }
+    .meta {
+      font-size: 12px;
+      color: #9ca3af;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="controls">
+      <div class="seg">
+        <button id="btnBoth" type="button" class="active">Both Dirs</button>
+        <button id="btnFlip" type="button">Big Text (Flip)</button>
+      </div>
+      <button id="btnDir" type="button" class="pill hidden">Showing: &uarr; Manh</button>
+      <label>
+        <input id="chkDiffuser" type="checkbox" checked />
+        <span>Black acrylic</span>
+      </label>
+    </div>
+
+    <div class="bezel">
+      <canvas id="matrix" width="340" height="340"></canvas>
+    </div>
+
+    <div class="meta">
+      10&Prime; &times; 10&Prime; P4 (64&times;64 LEDs) &middot; &uarr; Manhattan &middot; &darr; Coney Island
+    </div>
+  </div>
+
+  <script>
+    const W = 64, H = 64;
+    const fb = new Array(W * H);
+
+    const FONT3x5 = {
+      '0': ['111','101','101','101','111'],
+      '1': ['010','110','010','010','111'],
+      '2': ['111','001','111','100','111'],
+      '3': ['111','001','011','001','111'],
+      '4': ['101','101','111','001','001'],
+      '5': ['111','100','111','001','111'],
+      '6': ['111','100','111','101','111'],
+      '7': ['111','001','010','010','010'],
+      '8': ['111','101','111','101','111'],
+      '9': ['111','101','111','001','111'],
+      'A': ['010','101','111','101','101'],
+      'B': ['110','101','110','101','110'],
+      'C': ['011','100','100','100','011'],
+      'D': ['110','101','101','101','110'],
+      'E': ['111','100','110','100','111'],
+      'I': ['111','010','010','010','111'],
+      'K': ['101','101','110','101','101'],
+      'M': ['101','111','101','101','101'],
+      'N': ['111','101','101','101','101'],
+      'P': ['110','101','110','100','100'],
+      'S': ['011','100','010','001','110'],
+      'T': ['111','010','010','010','010'],
+      'W': ['101','101','101','111','101'],
+      'Y': ['101','101','010','010','010'],
+      'm': ['000','111','111','101','101'],
+      ',': ['0','0','0','1','1'],
+      ' ': ['00','00','00','00','00'],
+      '^': ['010','111','010','010','010'],
+      'v': ['010','010','010','111','010'],
+    };
+
+    const FONT4x6 = {
+      '0': ['0110','1001','1001','1001','1001','0110'],
+      '1': ['0100','1100','0100','0100','0100','1110'],
+      '2': ['0110','1001','0010','0100','1000','1111'],
+      '3': ['1110','0001','0110','0001','0001','1110'],
+      '4': ['1001','1001','1111','0001','0001','0001'],
+      '5': ['1111','1000','1110','0001','0001','1110'],
+      '6': ['0111','1000','1110','1001','1001','0110'],
+      '7': ['1111','0001','0010','0100','0100','0100'],
+      '8': ['0110','1001','0110','1001','1001','0110'],
+      '9': ['0110','1001','0111','0001','0001','1110'],
+      'm': ['0000','0000','1110','1111','1011','1001'],
+      ',': ['00','00','00','00','01','10'],
+      ' ': ['00','00','00','00','00','00'],
+    };
+
+    const BADGE_LETTER = {
+      'N': ['10001','11001','10101','10101','10011','10001','10001'],
+      'D': ['11100','10010','10001','10001','10001','10010','11100'],
+    };
+
+    const B6_GLYPHS = {
+      'B': ['1110','1001','1110','1001','1110'],
+      '6': ['0111','1000','1110','1001','0110'],
+    };
+
+    const STOPS = [
+      { type: 'subway', line: 'N', bg: '#FCCC0A', fg: '#000000', station: 'BAYPK', up: '3,11m', dn: '5,14m', upTag: '^', dnTag: 'v' },
+      { type: 'subway', line: 'D', bg: '#FF6319', fg: '#FFFFFF', station: 'BAYPK', up: '4,12m', dn: '2,9m',  upTag: '^', dnTag: 'v' },
+      { type: 'subway', line: 'D', bg: '#FF6319', fg: '#FFFFFF', station: '71 ST', up: '6,15m', dn: '1,8m',  upTag: '^', dnTag: 'v' },
+      { type: 'bus',    line: 'B6',bg: '#0062CF', fg: '#FFFFFF', station: '71 ST', up: '2,10m', dn: '7,16m', upTag: 'W', dnTag: 'E' },
+    ];
+
+    function setPx(x, y, c) { if (x >= 0 && x < W && y >= 0 && y < H) fb[y * W + x] = c; }
+    function drawGlyph(g, x0, y0, c) {
+      for (let r = 0; r < g.length; r++)
+        for (let col = 0; col < g[r].length; col++)
+          if (g[r][col] === '1') setPx(x0 + col, y0 + r, c);
+    }
+    function measureText(font, str) {
+      let w = 0;
+      for (let i = 0; i < str.length; i++) {
+        const g = font[str[i]];
+        if (g) w += g[0].length + (i < str.length - 1 ? 1 : 0);
+      }
+      return w;
+    }
+    function drawText(font, str, x0, y0, c) {
+      let x = x0;
+      for (let i = 0; i < str.length; i++) {
+        const g = font[str[i]];
+        if (!g) continue;
+        drawGlyph(g, x, y0, c);
+        x += g[0].length + 1;
+      }
+    }
+    function drawSubwayBadge(x0, y0, bg, letter, fg) {
+      for (let dy = -5; dy <= 5; dy++)
+        for (let dx = -5; dx <= 5; dx++)
+          if (dx * dx + dy * dy <= 29) setPx(x0 + 5 + dx, y0 + 5 + dy, bg);
+      drawGlyph(BADGE_LETTER[letter], x0 + 3, y0 + 2, fg);
+    }
+    function drawBusBadge(x0, y0, bg, fg) {
+      for (let y = 0; y < 11; y++)
+        for (let x = 0; x < 11; x++)
+          if (!((x === 0 || x === 10) && (y === 0 || y === 10))) setPx(x0 + x, y0 + y, bg);
+      drawGlyph(B6_GLYPHS['B'], x0 + 1, y0 + 3, fg);
+      drawGlyph(B6_GLYPHS['6'], x0 + 6, y0 + 3, fg);
+    }
+
+    let mode = 'both', flipDir = 'up', diffuser = true, flipTimer = null;
+    const canvas = document.getElementById('matrix');
+    const ctx = canvas.getContext('2d');
+
+    function render() {
+      fb.fill(null);
+      for (let i = 0; i < 4; i++) {
+        const s = STOPS[i], y0 = i * 16;
+        if (i > 0) for (let x = 1; x < W - 1; x++) setPx(x, y0, '#171920');
+        if (s.type === 'subway') drawSubwayBadge(1, y0 + 3, s.bg, s.line, s.fg);
+        else drawBusBadge(1, y0 + 3, s.bg, s.fg);
+
+        if (mode === 'both') {
+          drawText(FONT3x5, s.station, 14, y0 + 5, '#D1D5DB');
+          drawText(FONT3x5, s.upTag, 36, y0 + 2, s.type === 'bus' ? '#60A5FA' : '#34D399');
+          drawText(FONT3x5, s.dnTag, 36, y0 + 9, '#F59E0B');
+          drawText(FONT3x5, s.up, 63 - measureText(FONT3x5, s.up), y0 + 2, '#F8FAFC');
+          drawText(FONT3x5, s.dn, 63 - measureText(FONT3x5, s.dn), y0 + 9, '#CBD5E1');
+        } else {
+          const isUp = flipDir === 'up';
+          const dirLabel = s.type === 'bus' ? (isUp ? 'W' : 'E') : (isUp ? '^MAN' : 'vCI');
+          const times = isUp ? s.up : s.dn;
+          drawText(FONT3x5, s.station, 14, y0 + 2, '#A1A1AA');
+          drawText(FONT3x5, dirLabel, 63 - measureText(FONT3x5, dirLabel), y0 + 2, isUp ? '#34D399' : '#F59E0B');
+          drawText(FONT4x6, times, 63 - measureText(FONT4x6, times), y0 + 9, '#FFFFFF');
+        }
+      }
+
+      const dpr = window.devicePixelRatio || 1, cssSize = 340;
+      canvas.width = cssSize * dpr; canvas.height = cssSize * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = diffuser ? '#060709' : '#0b0c0f';
+      ctx.fillRect(0, 0, cssSize, cssSize);
+
+      const pitch = cssSize / W, ledRadius = diffuser ? pitch * 0.40 : pitch * 0.36;
+      ctx.fillStyle = diffuser ? '#101216' : '#1f232b';
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (!fb[y * W + x]) {
+            ctx.beginPath();
+            ctx.arc((x + 0.5) * pitch, (y + 0.5) * pitch, pitch * 0.31, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const c = fb[y * W + x];
+          if (!c) continue;
+          const cx = (x + 0.5) * pitch, cy = (y + 0.5) * pitch;
+          ctx.save();
+          ctx.shadowColor = c;
+          ctx.shadowBlur = diffuser ? 5.5 : 2.5;
+          ctx.fillStyle = c;
+          ctx.beginPath();
+          ctx.arc(cx, cy, ledRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    const btnBoth = document.getElementById('btnBoth');
+    const btnFlip = document.getElementById('btnFlip');
+    const btnDir = document.getElementById('btnDir');
+    const chkDiffuser = document.getElementById('chkDiffuser');
+
+    function sync() {
+      btnBoth.classList.toggle('active', mode === 'both');
+      btnFlip.classList.toggle('active', mode === 'flip');
+      btnDir.classList.toggle('hidden', mode !== 'flip');
+      btnDir.textContent = flipDir === 'up' ? 'Showing: ↑ Manh' : 'Showing: ↓ Coney Is.';
+    }
+
+    btnBoth.onclick = () => { mode = 'both'; clearInterval(flipTimer); sync(); render(); };
+    btnFlip.onclick = () => {
+      mode = 'flip'; sync(); render();
+      clearInterval(flipTimer);
+      flipTimer = setInterval(() => { flipDir = flipDir === 'up' ? 'dn' : 'up'; sync(); render(); }, 4000);
+    };
+    btnDir.onclick = () => { flipDir = flipDir === 'up' ? 'dn' : 'up'; sync(); render(); };
+    chkDiffuser.onchange = () => { diffuser = chkDiffuser.checked; render(); };
+
+    sync(); render();
+  </script>
+</body>
+</html>

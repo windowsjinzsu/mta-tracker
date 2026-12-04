@@ -1,0 +1,10 @@
+name = "mta-bensonhurst-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+BUS_STOP_WESTBOUND = "300660"
+# Add your opposite-direction B6 stop code here if desired:
+BUS_STOP_EASTBOUND = ""
+# Add BUS_API_KEY as an encrypted secret via `wrangler secret put BUS_API_KEY`
+# or in Cloudflare Dashboard -> Worker -> Settings -> Variables and Secrets

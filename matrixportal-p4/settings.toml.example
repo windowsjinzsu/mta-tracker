@@ -1,0 +1,3 @@
+CIRCUITPY_WIFI_SSID = "YOUR_WIFI_NAME"
+CIRCUITPY_WIFI_PASSWORD = "YOUR_WIFI_PASSWORD"
+MTA_PROXY_URL = "https://your-mta-proxy.your-subdomain.workers.dev"
