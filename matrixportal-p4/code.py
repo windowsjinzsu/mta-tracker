@@ -54,7 +54,7 @@ matrix = rgbmatrix.RGBMatrix(
 )
 display = framebufferio.FramebufferDisplay(matrix, auto_refresh=False)
 
-# Palette (tuned for pleasant indoor brightness behind black acrylic)
+# Palette tuned for crisp indoor readability (especially behind black acrylic)
 PALETTE_COLORS = [
     0x000000,  # 0: Black (off)
     0xFCCC0A,  # 1: MTA N Yellow
@@ -80,7 +80,7 @@ root = displayio.Group()
 root.append(tile_grid)
 display.root_group = root
 
-# Buttons on MatrixPortal S3
+# Onboard MatrixPortal S3 tactile buttons (active-low with internal Pull.UP)
 btn_up = digitalio.DigitalInOut(board.BUTTON_UP)
 btn_up.direction = digitalio.Direction.INPUT
 btn_up.pull = digitalio.Pull.UP
@@ -89,7 +89,7 @@ btn_down = digitalio.DigitalInOut(board.BUTTON_DOWN)
 btn_down.direction = digitalio.Direction.INPUT
 btn_down.pull = digitalio.Pull.UP
 
-# === COMPACT PIXEL FONTS ===
+# === COMPLETE 3x5 PIXEL FONT (A-Z, 0-9, symbols) ===
 FONT3x5 = {
     "0": ("111", "101", "101", "101", "111"),
     "1": ("010", "110", "010", "010", "111"),
@@ -107,19 +107,29 @@ FONT3x5 = {
     "D": ("110", "101", "101", "101", "110"),
     "E": ("111", "100", "110", "100", "111"),
     "F": ("111", "100", "110", "100", "100"),
+    "G": ("011", "100", "101", "101", "011"),
+    "H": ("101", "101", "111", "101", "101"),
     "I": ("111", "010", "010", "010", "111"),
+    "J": ("001", "001", "001", "101", "010"),
     "K": ("101", "101", "110", "101", "101"),
+    "L": ("100", "100", "100", "100", "111"),
     "M": ("101", "111", "101", "101", "101"),
     "N": ("111", "101", "101", "101", "101"),
     "O": ("111", "101", "101", "101", "111"),
     "P": ("110", "101", "110", "100", "100"),
+    "Q": ("111", "101", "101", "111", "001"),
     "R": ("110", "101", "110", "101", "101"),
     "S": ("011", "100", "010", "001", "110"),
     "T": ("111", "010", "010", "010", "010"),
+    "U": ("101", "101", "101", "101", "111"),
+    "V": ("101", "101", "101", "101", "010"),
     "W": ("101", "101", "101", "111", "101"),
+    "X": ("101", "101", "010", "101", "101"),
     "Y": ("101", "101", "010", "010", "010"),
+    "Z": ("111", "001", "010", "100", "111"),
     "m": ("000", "111", "111", "101", "101"),
     ",": ("0", "0", "0", "1", "1"),
+    ".": ("0", "0", "0", "0", "1"),
     "-": ("000", "000", "111", "000", "000"),
     " ": ("00", "00", "00", "00", "00"),
     "^": ("010", "111", "010", "010", "010"),
@@ -261,9 +271,20 @@ def render_board(data, mode, flip_up):
     display.refresh()
 
 
-# === MAIN LOOP ===
-draw_status("WIFI", "CONNECTING")
-wifi.radio.connect(WIFI_SSID, WIFI_PASS)
+def ensure_wifi():
+    if wifi.radio.connected:
+        return
+    draw_status("WIFI", "CONNECTING")
+    wifi.radio.connect(WIFI_SSID, WIFI_PASS)
+
+
+# === STARTUP ===
+if not WIFI_SSID or not WIFI_PASS or not PROXY_URL:
+    draw_status("SET UP", "SETTINGS.TOML", 11)
+    while True:
+        time.sleep(5)
+
+ensure_wifi()
 pool = socketpool.SocketPool(wifi.radio)
 requests = adafruit_requests.Session(pool, ssl.create_default_context())
 
@@ -298,6 +319,7 @@ while True:
     # Fetch fresh MTA data every POLL_SECONDS
     if (now - last_fetch) >= POLL_SECONDS:
         try:
+            ensure_wifi()
             resp = requests.get(PROXY_URL, timeout=10)
             latest_data = resp.json()
             resp.close()
